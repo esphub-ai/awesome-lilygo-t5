@@ -2,6 +2,15 @@
 
 EspHub projects and firmware examples for the LILYGO T5 e-paper series.
 
+## On EspHub
+
+[EspHub](https://esphub.ai) gives coding agents such as Claude Code, Codex, and Cursor MCP tools to build, wirelessly OTA-flash, roll back, and remotely access ESP32 boards. The projects in this repository are published to the EspHub catalog and can be installed over the air.
+
+- **Board pages:** [LILYGO T5 E-Paper S3 Pro Lite](https://esphub.ai/boards/lilygo/t5s3-pro-lite)
+- **Project pages:** [T5S3 Pro Lite LED Web](https://esphub.ai/projects/t5s3-pro-lite-led-web)
+- **Compare:** [ESP32-S3 boards with display](https://esphub.ai/boards/best/esp32-s3-display) · [ESP32 e-paper boards](https://esphub.ai/boards/best/esp32-epaper) · [Battery-powered ESP32 boards](https://esphub.ai/boards/best/esp32-battery)
+- **Browse:** [All LILYGO boards](https://esphub.ai/boards/lilygo) · [All ESP32 boards](https://esphub.ai/boards) · [All projects](https://esphub.ai/projects)
+
 ## Supported Boards
 
 | Board ID | Model | SoC | Flash | PSRAM |
