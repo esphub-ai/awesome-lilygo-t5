@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T5S3 Pro Lite Light</title>
+<style>
+  :root { --warm: #ffb45c; --level: .5; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0d0c0b; color: #ece8e3;
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 440px; margin: 0 auto; padding: 22px 18px 28px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  .sub { color: #8f8a84; font-size: 13px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+          background: #1a1816; color: #a19b94; font-size: 12px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #555; }
+  .online .dot { background: #4cd964; }
+  .stage { position: relative; display: grid; place-items: center; height: 230px; margin-bottom: 14px; border-radius: 22px;
+           background: radial-gradient(circle at 50% 55%, #181614 0, #100f0d 70%); overflow: hidden; }
+  /* The device: an e-paper page lit from the front. */
+  .device { position: relative; z-index: 1; width: 118px; height: 196px; border-radius: 16px; padding: 9px;
+            background: #3b3a3d; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .page { position: relative; width: 100%; height: 100%; border-radius: 6px; background: #b9b6ad; overflow: hidden; }
+  .page::before { content: ""; position: absolute; inset: 14px 12px auto; height: 64%;
+                  background: repeating-linear-gradient(#5d5a55 0 3px, transparent 3px 13px); opacity: .55; }
+  .glow { position: absolute; inset: 0; background: radial-gradient(circle at 50% 30%, #fff1d6 0, var(--warm) 75%);
+          mix-blend-mode: multiply; opacity: var(--level); }
+  .halo { position: absolute; left: 50%; top: 50%; width: 170px; height: 230px; transform: translate(-50%, -50%);
+          border-radius: 40px; background: var(--warm); filter: blur(42px); opacity: calc(var(--level) * .5); }
+  .stage.breathe .glow, .stage.breathe .halo { animation: breathe 4s ease-in-out infinite; }
+  .stage.blink .glow, .stage.blink .halo { animation: blink 1s steps(1) infinite; }
+  .stage.candle .glow, .stage.candle .halo { animation: candle 1.3s ease-in-out infinite; }
+  .stage.off .glow, .stage.off .halo { opacity: 0; }
+  @keyframes breathe { 0%, 100% { opacity: calc(var(--level) * .05); } 50% { opacity: var(--level); } }
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes candle { 0% { opacity: var(--level); } 23% { opacity: calc(var(--level) * .62); }
+                      41% { opacity: calc(var(--level) * .9); } 63% { opacity: calc(var(--level) * .56); }
+                      80% { opacity: calc(var(--level) * .84); } 100% { opacity: var(--level); } }
+  section { background: #161412; border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .8px; text-transform: uppercase; color: #8f8a84; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+  button.choice { padding: 11px 2px; border: 1px solid #2a2622; border-radius: 12px; background: #1d1a17;
+                  color: #ddd7cf; font: inherit; font-size: 14px; cursor: pointer; }
+  button.choice.active { border-color: var(--warm); background: #2a231b; color: #fff;
+                         box-shadow: 0 0 0 1px var(--warm) inset; }
+  .row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  input[type=range] { flex: 1; accent-color: var(--warm); }
+  .value { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  footer { margin-top: 16px; color: #77716a; font-size: 12px; text-align: center; }
+  .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 8px 14px; border-radius: 10px;
+           background: #3a1d1d; color: #ffb4b4; font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Front Light</h1>
+      <div class="sub" id="board">Loading...</div>
+    </div>
+    <span class="pill" id="hub"><span class="dot"></span><span id="hub-text">EspHub</span></span>
+  </header>
+
+  <div class="stage" id="stage">
+    <div class="halo"></div>
+    <div class="device"><div class="page"><div class="glow"></div></div></div>
+  </div>
+
+  <section>
+    <h2>Effect</h2>
+    <div class="grid" id="effects"></div>
+  </section>
+
+  <section>
+    <h2>Brightness</h2>
+    <div class="row">
+      <input type="range" id="brightness" min="0" max="100" step="1">
+      <span class="value" id="brightness-value"></span>
+    </div>
+    <div class="grid" id="levels"></div>
+  </section>
+
+  <footer>BOOT button: click for the next effect, hold for the next brightness.<br>The e-paper shows the same state.</footer>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let state = null;
+let dragging = false;
+
+function showError(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.style.display = "block";
+  clearTimeout(showError.timer);
+  showError.timer = setTimeout(() => (t.style.display = "none"), 3000);
+}
+
+function choice(label, onclick, data) {
+  const b = document.createElement("button");
+  b.className = "choice";
+  b.textContent = label;
+  b.dataset.value = data;
+  b.onclick = onclick;
+  return b;
+}
+
+function render(next) {
+  const first = !state;
+  state = next;
+  $("board").textContent = state.ip ? `${state.board} · ${state.ip}` : `${state.board} · offline`;
+  $("hub").classList.toggle("online", state.hub);
+  $("hub-text").textContent = state.hub ? "EspHub online" : "EspHub offline";
+
+  if (first) {
+    for (const e of state.effects) $("effects").appendChild(choice(e.label, () => send({ effect: e.id }), e.id));
+    for (const l of state.levels) $("levels").appendChild(choice(`${l}%`, () => send({ brightness: l }), l));
+  }
+  for (const b of $("effects").children) b.classList.toggle("active", b.dataset.value === state.effect);
+  for (const b of $("levels").children) b.classList.toggle("active", Number(b.dataset.value) === state.brightness);
+  if (!dragging) $("brightness").value = state.brightness;
+  $("brightness-value").textContent = `${state.brightness}%`;
+
+  const lit = state.effect !== "off" && state.brightness > 0;
+  $("stage").className = `stage ${lit ? state.effect : "off"}`;
+  $("stage").style.setProperty("--level", (0.15 + 0.85 * state.brightness / 100).toFixed(2));
+}
+
+async function send(patch) {
+  try {
+    const r = await fetch("api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const body = await r.json();
+    if (!r.ok) return showError(body.error || `HTTP ${r.status}`);
+    render(body);
+  } catch (e) {
+    showError("The T5 did not answer");
+  }
+}
+
+async function load() {
+  try {
+    const r = await fetch("api/state", { cache: "no-store" });
+    if (r.ok) render(await r.json());
+  } catch (e) {
+    /* Try again on the next poll */
+  }
+}
+
+$("brightness").addEventListener("input", (e) => {
+  dragging = true;
+  $("brightness-value").textContent = `${e.target.value}%`;
+});
+$("brightness").addEventListener("change", (e) => {
+  dragging = false;
+  send({ brightness: Number(e.target.value) });
+});
+
+load();
+setInterval(() => { if (!document.hidden && !dragging) load(); }, 2000);
+</script>
+</body>
+</html>
