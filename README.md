@@ -8,10 +8,11 @@ EspHub projects and firmware examples for the LILYGO T5 e-paper series.
 |---|---|---|---|---|
 | `lilygo/t5s3-pro-lite` | LILYGO T5 E-Paper S3 Pro Lite | `esp32s3` | 16 MB (Quad) | 8 MB (Octal) |
 
-## Projects (0)
+## Projects (1)
 
 | Slug | Name | Boards | EspHub Project ID |
 |---|---|---|---|
+| [t5s3-pro-lite-led-web](projects/t5s3-pro-lite-led-web) | T5S3 Pro Lite LED Web | `lilygo/t5s3-pro-lite` | `db995382-f043-40d4-9856-385be2a77270` |
 
 ## Local Validation & Build
 

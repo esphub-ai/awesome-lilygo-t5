@@ -1,0 +1,3 @@
+dependencies:
+  lvgl/lvgl: "==8.3.11"
+  vroland/epdiy: "==2.1.3"

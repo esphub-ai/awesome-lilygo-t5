@@ -1,0 +1,25 @@
+# Target, flash size and Octal PSRAM come from EspHub (scripts/build.py).
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# 1 kHz ticks for the 10 ms front-light loop.
+CONFIG_FREERTOS_HZ=1000
+
+# LVGL 8.3 renders the 540x960 status screen in RGB565; led_ui.c packs it into the
+# e-paper's 16 grays.
+CONFIG_LV_COLOR_DEPTH_16=y
+CONFIG_LV_MEM_CUSTOM=y
+CONFIG_LV_DISP_DEF_REFR_PERIOD=100
+CONFIG_LV_FONT_MONTSERRAT_16=y
+CONFIG_LV_FONT_MONTSERRAT_20=y
+CONFIG_LV_FONT_MONTSERRAT_28=y
+CONFIG_LV_FONT_MONTSERRAT_48=y
+
+# Web server. Requests through the esphub.sh tunnel carry long headers.
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+CONFIG_HTTPD_MAX_URI_LEN=256
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# esphub.sh reverse tunnel (eh_tunnel_config_t in eh_agent.h): loopback to the web
+# server, 16 KiB TLS records and mbedTLS buffers in PSRAM.
+CONFIG_LWIP_NETIF_LOOPBACK=y
+CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y

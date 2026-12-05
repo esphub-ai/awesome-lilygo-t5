@@ -1,0 +1,29 @@
+{
+  "id": "db995382-f043-40d4-9856-385be2a77270",
+  "name": "T5S3 Pro Lite LED Web",
+  "description": "Turn the warm front light of a LILYGO T5 E-Paper S3 Pro Lite into a lamp you control from the BOOT button, a web page or EspHub. Click BOOT for the next effect (Steady, Breathe, Candle, Blink, Off) and hold it for the next brightness (10, 25, 50, 75, 100%). The 4.7\" e-paper shows the effect, a brightness gauge and the web address, and refreshes only when they change. The web page sets the effect and brightness on the LAN at http://<device-ip>/ or from anywhere at https://<device-slug>.esphub.sh through the EspHub tunnel, signed in with the EspHub account that owns the device. EspHub messages (devices_send) and the led console command do the same. Settings survive a restart. Wi-Fi uses the networks saved in EspHub.",
+  "boards": [
+    "lilygo/t5s3-pro-lite"
+  ],
+  "tags": [
+    "display",
+    "lvgl",
+    "interactive"
+  ],
+  "author_id": "esphub",
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/web.png"
+    },
+    {
+      "file": "images/off.png"
+    },
+    {
+      "file": "images/connecting.png"
+    }
+  ]
+}
