@@ -175,7 +175,7 @@ bool led_settings_apply_json(led_settings_t *settings, const char *json, char *e
         } else if (what && strcmp(what, "brightness") == 0) {
             led_settings_next_brightness(&next);
         } else {
-            ok = fail(err, err_len, "next must be \"effect\" or \"brightness\"");
+            ok = fail(err, err_len, "next must be effect or brightness");
         }
     }
     if (ok && (item = cJSON_GetObjectItemCaseSensitive(root, "effect"))) {
