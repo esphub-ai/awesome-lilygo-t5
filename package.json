@@ -1,0 +1,16 @@
+{
+  "name": "awesome-lilygo-t5",
+  "version": "1.0.0",
+  "description": "EspHub projects and firmware examples for LILYGO T5 series",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/esphub-ai/awesome-lilygo-t5.git"
+  },
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "test": "node --test tests/*.test.js"
+  }
+}
