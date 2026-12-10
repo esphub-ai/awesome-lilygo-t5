@@ -45,6 +45,9 @@
                   color: #ddd7cf; font: inherit; font-size: 14px; cursor: pointer; }
   button.choice.active { border-color: var(--warm); background: #2a231b; color: #fff;
                          box-shadow: 0 0 0 1px var(--warm) inset; }
+  button.danger { width: 100%; padding: 11px 12px; border: 1px solid #4d2626; border-radius: 12px;
+                  background: #261414; color: #f5b5b5; font: inherit; font-size: 14px; cursor: pointer; }
+  button.danger:hover { border-color: #8c3b3b; background: #331919; color: #fff; }
   .row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
   input[type=range] { flex: 1; accent-color: var(--warm); }
   .value { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -82,7 +85,12 @@
     <div class="grid" id="levels"></div>
   </section>
 
-  <footer>BOOT button: click for the next effect, hold for the next brightness.<br>The e-paper shows the same state.</footer>
+  <section>
+    <h2>Power</h2>
+    <button class="danger" id="poweroff">Power Off (Ship Mode)</button>
+  </section>
+
+  <footer>BOOT: click next effect, hold next brightness · Side key S3: hold 1.5s to power off.<br>Press S4 power key or plug USB to turn back on.</footer>
 </main>
 <div class="toast" id="toast"></div>
 <script>
@@ -159,6 +167,19 @@ $("brightness").addEventListener("input", (e) => {
 $("brightness").addEventListener("change", (e) => {
   dragging = false;
   send({ brightness: Number(e.target.value) });
+});
+$("poweroff").addEventListener("click", async () => {
+  if (!confirm("Power off the T5S3 Pro Lite? Press S4 or plug USB to turn back on.")) return;
+  try {
+    const r = await fetch("api/poweroff", { method: "POST" });
+    const body = await r.json();
+    if (!r.ok) return showError(body.error || `HTTP ${r.status}`);
+    $("hub").classList.remove("online");
+    $("hub-text").textContent = body.usb ? "Sleeping (USB)" : "Powered off";
+    $("stage").className = "stage off";
+  } catch (e) {
+    showError("The T5 did not answer");
+  }
 });
 
 load();
