@@ -16,9 +16,13 @@
 #define FRONT_LIGHT_PWM_BITS 12
 #define FRONT_LIGHT_MAX_DUTY ((1u << FRONT_LIGHT_PWM_BITS) - 1)
 
-// BOOT, on the left side. Low while pressed. The second side key is on the PCA9535
-// expander, which epdiy drives for the e-paper power sequence.
+// BOOT, on the left side. Low while pressed. The second side key (S3) is on the PCA9535
+// expander (IO1_2, active low) on the shared I2C bus (GPIO39/40).
 #define PIN_BOOT 0
+#define PIN_I2C_SDA 39
+#define PIN_I2C_SCL 40
+#define I2C_ADDR_PCA9535 0x20
+#define I2C_ADDR_BQ25896 0x6B
 
 // ED047TC1 on epdiy's lilygo_board_s3 (TPS651851 + PCA9535 on I2C GPIO39/40).
 // VCOM and pixel clock as in LILYGO's factory firmware.
@@ -32,3 +36,9 @@ void led_board_init(void);
 void led_board_start_lvgl(void);
 void led_board_front_light_write(uint32_t duty);
 bool led_board_boot_pressed(void);
+bool led_board_side_button_pressed(void);
+bool led_board_usb_connected(void);
+// Turns off the front light, clears the e-paper, and puts the BQ25896 into ship mode
+// (BATFET_DIS=1). On battery, power cuts immediately (wake with the S4 power key or USB);
+// while USB is connected, enters deep sleep until unplugged or woken by BOOT/RST.
+void led_board_power_off(void);

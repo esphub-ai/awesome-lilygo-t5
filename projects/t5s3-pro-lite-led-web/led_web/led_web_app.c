@@ -25,6 +25,9 @@
 
 #define LED_TASK_PERIOD_MS 10
 #define SAVE_DELAY_MS 2000 // Wait for the last change before writing flash
+#define SIDE_BTN_POLL_TICKS 5 // Poll PCA9535 S3 every 50 ms
+#define SIDE_BTN_POWEROFF_MS 1500
+#define POWEROFF_DELAY_MS 400 // Let HTTP / EspHub replies flush before cutting power
 #define MAX_BODY_BYTES 256
 #define NVS_NAMESPACE "led_web"
 #define NVS_KEY "settings"
@@ -39,6 +42,8 @@ static SemaphoreHandle_t s_lock;
 static led_settings_t s_settings; // Guarded by s_lock
 static bool s_unsaved;            // Guarded by s_lock
 static int64_t s_changed_ms;      // Guarded by s_lock
+static bool s_poweroff_pending;   // Guarded by s_lock
+static int64_t s_poweroff_at;     // Guarded by s_lock
 static bool s_tunnel;             // Set once by led_web_start()
 
 static int64_t now_ms(void)
@@ -141,9 +146,27 @@ static int status_json(char *buf, size_t len)
     return led_status_json(&settings, &info, buf, len);
 }
 
+static void request_power_off(const char *source)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool first = !s_poweroff_pending;
+    if (first) {
+        s_poweroff_pending = true;
+        s_poweroff_at = now_ms() + POWEROFF_DELAY_MS;
+    }
+    xSemaphoreGive(s_lock);
+    if (first) {
+        ESP_LOGI(TAG, "%s: poweroff requested", source);
+        char event[64];
+        snprintf(event, sizeof(event), "{\"source\":\"%s\"}", source);
+        eh_event("poweroff", event);
+    }
+}
+
 // ----------------------------------------------------- EspHub messages ---
 
-// devices_send payloads: "status", "next", or an object for led_settings_apply_json().
+// devices_send payloads: "status", "next", "poweroff", or an object for
+// led_settings_apply_json() (or {"poweroff":true}).
 // Every message with an ID gets the status, or {"ok":false,"error":...}, as the reply.
 static void handle_hub_messages(void)
 {
@@ -156,17 +179,30 @@ static void handle_hub_messages(void)
         const cJSON *payload = cJSON_GetObjectItemCaseSensitive(envelope, "payload");
         char err[64] = "";
         bool ok = true;
+        bool poweroff = false;
         if (cJSON_IsString(payload) && strcmp(payload->valuestring, "next") == 0) {
             ok = settings_apply_json("{\"next\":\"effect\"}", "esphub", err, sizeof(err));
+        } else if (cJSON_IsString(payload) && strcmp(payload->valuestring, "poweroff") == 0) {
+            poweroff = true;
+            request_power_off("esphub");
         } else if (cJSON_IsObject(payload)) {
-            char *text = cJSON_PrintUnformatted(payload);
-            ok = text && settings_apply_json(text, "esphub", err, sizeof(err));
-            cJSON_free(text);
+            const cJSON *po = cJSON_GetObjectItemCaseSensitive(payload, "poweroff");
+            if (cJSON_IsTrue(po)) {
+                poweroff = true;
+                request_power_off("esphub");
+            } else {
+                char *text = cJSON_PrintUnformatted(payload);
+                ok = text && settings_apply_json(text, "esphub", err, sizeof(err));
+                cJSON_free(text);
+            }
         }
         if (id) {
             char *reply = malloc(LED_STATUS_JSON_MAX);
             if (reply) {
-                if (ok) {
+                if (poweroff) {
+                    snprintf(reply, LED_STATUS_JSON_MAX, "{\"ok\":true,\"poweroff\":true,\"usb\":%s}",
+                             led_board_usb_connected() ? "true" : "false");
+                } else if (ok) {
                     status_json(reply, LED_STATUS_JSON_MAX);
                 } else {
                     snprintf(reply, LED_STATUS_JSON_MAX, "{\"ok\":false,\"error\":\"%s\"}", err);
@@ -186,6 +222,8 @@ static void led_task(void *arg)
     (void)arg;
     led_button_t button;
     led_button_init(&button, led_board_boot_pressed(), (uint64_t)now_ms());
+    bool side_held_at_boot = led_board_side_button_pressed();
+    int64_t side_press_at = -1;
     unsigned tick = 0;
     while (1) {
         int64_t now = now_ms();
@@ -200,16 +238,37 @@ static void led_task(void *arg)
             break;
         }
 
+        if (tick % SIDE_BTN_POLL_TICKS == 0) {
+            bool side_down = led_board_side_button_pressed();
+            if (!side_down) {
+                side_held_at_boot = false;
+                side_press_at = -1;
+            } else if (!side_held_at_boot) {
+                if (side_press_at < 0) {
+                    side_press_at = now;
+                } else if (now - side_press_at >= SIDE_BTN_POWEROFF_MS) {
+                    request_power_off("side_button");
+                    side_held_at_boot = true;
+                }
+            }
+        }
+
         xSemaphoreTake(s_lock, portMAX_DELAY);
         led_settings_t settings = s_settings;
         bool save = s_unsaved && now - s_changed_ms >= SAVE_DELAY_MS;
+        bool do_poweroff = s_poweroff_pending && now >= s_poweroff_at;
+        if (do_poweroff && s_unsaved) save = true;
         if (save) s_unsaved = false;
         xSemaphoreGive(s_lock);
+
+        if (save) settings_save(&settings);
+        if (do_poweroff) {
+            led_board_power_off();
+        }
 
         double output = led_effect_output(&settings, (uint64_t)now);
         led_board_front_light_write(led_pwm_duty(output, FRONT_LIGHT_MAX_DUTY));
 
-        if (save) settings_save(&settings);
         if (++tick % 5 == 0) handle_hub_messages();
         vTaskDelay(pdMS_TO_TICKS(LED_TASK_PERIOD_MS));
     }
@@ -278,6 +337,15 @@ static esp_err_t handle_post_state(httpd_req_t *req)
     return send_status(req);
 }
 
+static esp_err_t handle_post_poweroff(httpd_req_t *req)
+{
+    bool usb = led_board_usb_connected();
+    request_power_off("web");
+    char body[64];
+    snprintf(body, sizeof(body), "{\"ok\":true,\"poweroff\":true,\"usb\":%s}", usb ? "true" : "false");
+    return send_json(req, "200 OK", body);
+}
+
 static esp_err_t start_web_server(void)
 {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
@@ -292,6 +360,7 @@ static esp_err_t start_web_server(void)
         {.uri = "/", .method = HTTP_GET, .handler = handle_index},
         {.uri = "/api/state", .method = HTTP_GET, .handler = handle_get_state},
         {.uri = "/api/state", .method = HTTP_POST, .handler = handle_post_state},
+        {.uri = "/api/poweroff", .method = HTTP_POST, .handler = handle_post_poweroff},
     };
     for (size_t i = 0; i < sizeof(routes) / sizeof(routes[0]) && err == ESP_OK; ++i) {
         err = httpd_register_uri_handler(server, &routes[i]);
@@ -314,10 +383,16 @@ static void on_got_ip(void *arg, esp_event_base_t base, int32_t id, void *data)
 
 // ----------------------------------------------------------- led command ---
 
-#define LED_USAGE "usage: led [status|next|effect <name>|brightness <0..100|next>]\n"
+#define LED_USAGE "usage: led [status|next|effect <name>|brightness <0..100|next>|poweroff]\n"
 
 static int cmd_led(int argc, char **argv, eh_out_t *out)
 {
+    if (argc == 2 && strcmp(argv[1], "poweroff") == 0) {
+        bool usb = led_board_usb_connected();
+        request_power_off("command");
+        eh_outf(out, "powering off (usb=%s)\n", usb ? "true" : "false");
+        return 0;
+    }
     char json[64] = "";
     if (argc >= 2 && strcmp(argv[1], "next") == 0) {
         snprintf(json, sizeof(json), "{\"next\":\"effect\"}");
@@ -368,7 +443,7 @@ esp_err_t led_web_start(bool tunnel)
 
     led_ui_create(read_ui_status);
     led_board_start_lvgl();
-    if (xTaskCreate(led_task, "led", 4096, NULL, 5, NULL) != pdPASS) return ESP_ERR_NO_MEM;
+    if (xTaskCreate(led_task, "led", 6144, NULL, 5, NULL) != pdPASS) return ESP_ERR_NO_MEM;
 
     esp_err_t err = eh_cmd_register("led", "Front light: led [status|next|effect|brightness]", cmd_led);
     if (err != ESP_OK) ESP_LOGW(TAG, "led command not registered: %s", esp_err_to_name(err));

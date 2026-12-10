@@ -3,4 +3,4 @@ idf_component_register(
     INCLUDE_DIRS include
     EMBED_TXTFILES web_ui.html
     REQUIRES eh_agent esp_http_server
-    PRIV_REQUIRES esp_driver_gpio esp_driver_ledc esp_event esp_netif esp_timer json nvs_flash lvgl__lvgl vroland__epdiy)
+    PRIV_REQUIRES esp_driver_gpio esp_driver_i2c esp_driver_ledc esp_event esp_netif esp_timer esp_wifi json nvs_flash lvgl__lvgl vroland__epdiy)
